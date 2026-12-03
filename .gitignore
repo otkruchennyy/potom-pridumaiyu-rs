@@ -1,0 +1,51 @@
+/target/
+debug/
+target/debug/
+target/release/
+
+# Cargo.lock
+
+**/*.rs.bk
+
+.idea/
+.vscode/
+*.iml
+*.swo
+
+*.pdb
+
+# rust-analyzer
+rust-project.json
+
+coverage/
+cobertura.xml
+*.profraw
+
+mutants.out*/
+mutants.out.old/
+
+# criterion
+/target/criterion/
+
+.env
+*.env
+.env.*
+
+*.log
+*.tmp
+*.bak
+*~
+*.local
+*.pid.lock
+rustc-ice-*.txt
+
+# macOS
+.DS_Store
+
+Thumbs.db
+
+*~
+.fuse_hidden*
+.directory
+.Trash-*
+.nfs*
