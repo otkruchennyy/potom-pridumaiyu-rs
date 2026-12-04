@@ -1,5 +1,6 @@
-use crate::document::base::Element;
-use thiserror::Error;
+use crate::document::base::Transform;
+use crate::document::geometry_operations::{Circle, Triangle};
+use crate::error::DocumentError;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum MarkerColor {
@@ -21,50 +22,75 @@ impl MarkerColor {
     }
 }
 
+#[derive(Debug)]
+pub enum Element {
+    Triangle(Triangle),
+    Circle(Circle),
+}
+
+#[derive(Debug)]
 pub struct Layer {
     pub id: u32,
+    pub name: String,
+    pub visible: bool,
+    pub locked: bool,
+    pub transform: Transform,
     pub color: MarkerColor,
     pub content: Vec<Element>,
 }
 
-enum ContentGroup {
-    Group,
-    Layer,
+#[derive(Debug)]
+pub enum ContentGroup {
+    Group(Group),
+    Layer(Layer),
 }
 
+#[derive(Debug)]
 pub struct Group {
     pub id: u32,
+    pub name: String,
+    pub visible: bool,
+    pub locked: bool,
+    pub transform: Transform,
     pub color: MarkerColor,
     pub content: Vec<ContentGroup>,
 }
 
 impl Group {
-    fn delete(id: u32, mut root_group: &Group) {
-        for el in &root_group.content {
+    pub fn delete(&mut self, id: u32) -> Result<(), DocumentError> {
+        let mut delete_index = None;
+        'root: for (i, el) in self.content.iter_mut().enumerate() {
             match el {
-                ContentGroup::Group => ,
-                ContentGroup::Layer =>,
+                ContentGroup::Group(group) => {
+                    if group.id == id {
+                        delete_index = Some(i);
+                        break 'root;
+                    } else {
+                        if group.delete(id).is_ok() {
+                            return Ok(());
+                        }
+                    }
+                }
+                ContentGroup::Layer(layer) => {
+                    if layer.id == id {
+                        delete_index = Some(i);
+                        break 'root;
+                    }
+                }
             }
         }
+        let i = delete_index.ok_or(DocumentError::IdNotFound(id))?;
+        self.content.remove(i);
+        Ok(())
     }
-    /*
-
-    получем корень -> нужно удалить по id
-
-    структура выглядет так:
-    1 слой - Group где нам нужно открыть content
-    2 слой - root_group.content - это Vec<ContentGroup> то есть enum(ы), тут нужен match для обработки событий
-    3 слой - если это Group => ищем в его .content, если же layer, то сравниваем id с нужным
-
-    из всего следует, что фанкция - рекурсивная, а значит должна иметь под собой функцию поиска по id и вызывать себя каждый раз, как встречает группу в группе. пусть возвращает
-    Result<(), DocumentError::IdNotFound>
-
-    */
 }
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     use crate::document::base::IdCounter;
+    use crate::document::base::Transform;
 
     #[test]
     fn first_id_is_one() {
@@ -78,5 +104,138 @@ mod tests {
         assert_eq!(counter.next(), 1);
         assert_eq!(counter.next(), 2);
         assert_eq!(counter.next(), 3);
+    }
+
+    #[test]
+    fn delete_layer_from_group() {
+        let mut root = Group {
+            id: 1,
+            name: "Root".to_string(),
+            visible: true,
+            locked: false,
+            transform: Transform::default(),
+            color: MarkerColor::White,
+            content: vec![ContentGroup::Layer(Layer {
+                id: 10,
+                name: "Background".to_string(),
+                visible: true,
+                locked: false,
+                transform: Transform::default(),
+                color: MarkerColor::Blue,
+                content: Vec::new(),
+            })],
+        };
+
+        assert_eq!(root.content.len(), 1);
+        assert!(root.delete(10).is_ok());
+        assert_eq!(root.content.len(), 0);
+
+        assert!(root.delete(10).is_err());
+        assert_eq!(root.content.len(), 0);
+    }
+
+    #[test]
+    fn delete_group_with_layer_inside() {
+        let mut root = Group {
+            id: 1,
+            name: "Root".to_string(),
+            visible: true,
+            locked: false,
+            transform: Transform::default(),
+            color: MarkerColor::White,
+            content: vec![ContentGroup::Group(Group {
+                id: 2,
+                name: "Mid".to_string(),
+                visible: true,
+                locked: false,
+                transform: Transform::default(),
+                color: MarkerColor::Red,
+                content: vec![ContentGroup::Layer(Layer {
+                    id: 20,
+                    name: "Mid Layer".to_string(),
+                    visible: true,
+                    locked: false,
+                    transform: Transform::default(),
+                    color: MarkerColor::Blue,
+                    content: Vec::new(),
+                })],
+            })],
+        };
+
+        assert_eq!(root.content.len(), 1);
+
+        // удаляем Group в .content есть layer с id =  20
+        assert!(root.delete(2).is_ok());
+        assert_eq!(root.content.len(), 0);
+
+        assert!(root.delete(20).is_err());
+    }
+
+    #[test]
+    fn delete_nested_layer_three_levels() {
+        // Root(1) -> Group(2) -> Group(3) -> Layer(30), Layer(31)
+        let mut root = Group {
+            id: 1,
+            name: "Root".to_string(),
+            visible: true,
+            locked: false,
+            transform: Transform::default(),
+            color: MarkerColor::White,
+            content: vec![ContentGroup::Group(Group {
+                id: 2,
+                name: "Mid".to_string(),
+                visible: true,
+                locked: false,
+                transform: Transform::default(),
+                color: MarkerColor::Red,
+                content: vec![ContentGroup::Group(Group {
+                    id: 3,
+                    name: "Deep".to_string(),
+                    visible: true,
+                    locked: false,
+                    transform: Transform::default(),
+                    color: MarkerColor::Green,
+                    content: vec![
+                        ContentGroup::Layer(Layer {
+                            id: 30,
+                            name: "Deep A".to_string(),
+                            visible: true,
+                            locked: false,
+                            transform: Transform::default(),
+                            color: MarkerColor::Green,
+                            content: Vec::new(),
+                        }),
+                        ContentGroup::Layer(Layer {
+                            id: 31,
+                            name: "Deep B".to_string(),
+                            visible: true,
+                            locked: false,
+                            transform: Transform::default(),
+                            color: MarkerColor::Red,
+                            content: Vec::new(),
+                        }),
+                    ],
+                })],
+            })],
+        };
+
+        assert!(root.delete(31).is_ok());
+
+        let mid = match &root.content[0] {
+            ContentGroup::Group(g) => g,
+            _ => panic!(),
+        };
+        let deep = match &mid.content[0] {
+            ContentGroup::Group(g) => g,
+            _ => panic!(),
+        };
+
+        assert_eq!(deep.content.len(), 1);
+        match &deep.content[0] {
+            ContentGroup::Layer(l) => assert_eq!(l.id, 30),
+            _ => panic!(),
+        }
+
+        assert!(root.delete(31).is_err());
     }
 }
