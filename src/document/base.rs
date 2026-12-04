@@ -7,14 +7,14 @@ pub struct Color {
 pub enum Element {}
 
 pub struct IdCounter {
-    pub next_id: usize,
+    pub next_id: u32,
 }
 
 impl IdCounter {
     pub fn new() -> Self {
         IdCounter { next_id: 0 }
     }
-    pub fn next(&mut self) -> usize {
+    pub fn next(&mut self) -> u32 {
         self.next_id += 1;
         self.next_id
     }
