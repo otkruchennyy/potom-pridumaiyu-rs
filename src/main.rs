@@ -1,2 +1,5 @@
+use crate::application::app;
 
-fn main() {}
+fn main() {
+    // init
+}

@@ -45,6 +45,15 @@ pub enum ContentGroup {
     Layer(Layer),
 }
 
+impl ContentGroup {
+    pub fn id(&self) -> u32 {
+        match self {
+            ContentGroup::Group(g) => g.id,
+            ContentGroup::Layer(l) => l.id,
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct Group {
     pub id: u32,
@@ -57,32 +66,44 @@ pub struct Group {
 }
 
 impl Group {
-    pub fn delete(&mut self, id: u32) -> Result<(), DocumentError> {
+    pub fn take(&mut self, id: u32) -> Result<ContentGroup, DocumentError> {
         let mut delete_index = None;
-        'root: for (i, el) in self.content.iter_mut().enumerate() {
-            match el {
-                ContentGroup::Group(group) => {
-                    if group.id == id {
-                        delete_index = Some(i);
-                        break 'root;
-                    } else {
-                        if group.delete(id).is_ok() {
-                            return Ok(());
-                        }
-                    }
-                }
-                ContentGroup::Layer(layer) => {
-                    if layer.id == id {
-                        delete_index = Some(i);
-                        break 'root;
-                    }
-                }
+        for (i, el) in self.content.iter_mut().enumerate() {
+            if el.id() == id {
+                delete_index = Some(i);
+                break;
+            } else if let ContentGroup::Group(group) = el {
+                if let Ok(el) = group.take(id) { return Ok(el); }
             }
         }
         let i = delete_index.ok_or(DocumentError::IdNotFound(id))?;
-        self.content.remove(i);
+        Ok(self.content.remove(i))
+    }
+
+    pub fn find_group_mut(&mut self, id: u32) -> Option<&mut Group> {
+        if self.id == id {
+            return Some(self);
+        }
+        for el in self.content.iter_mut() {
+            if let ContentGroup::Group(group) = el {
+                if let Some(found) = group.find_group_mut(id) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
+    pub fn add(&mut self, element: &ContentGroup, target_group_id: u32, index: usize) -> Result<(), DocumentError> {
+        let current_group = self.find_group_mut(target_group_id).ok_or(DocumentError::IdNotFound(target_group_id))?;
+        current_group.content.insert(index, element);
+    }
+
+    pub fn delete(&mut self, id: u32) -> Result<(), DocumentError> {
+        self.take(id)?;
         Ok(())
     }
+
 }
 
 #[cfg(test)]
