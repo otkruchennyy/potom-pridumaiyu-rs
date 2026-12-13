@@ -94,9 +94,13 @@ impl Group {
         None
     }
 
-    pub fn add(&mut self, element: &ContentGroup, target_group_id: u32, index: usize) -> Result<(), DocumentError> {
+    pub fn add(&mut self, element: ContentGroup, target_group_id: u32, index: u32) -> Result<(), DocumentError> {
         let current_group = self.find_group_mut(target_group_id).ok_or(DocumentError::IdNotFound(target_group_id))?;
-        current_group.content.insert(index, element);
+        if index as usize > current_group.content.len() {Err(DocumentError::IdOutOfRange(index))} else {
+            current_group.content.insert(index as usize, element);
+            Ok(())
+        }
+
     }
 
     pub fn delete(&mut self, id: u32) -> Result<(), DocumentError> {
