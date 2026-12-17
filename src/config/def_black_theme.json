@@ -1,0 +1,7 @@
+{
+  "marker": {
+    "marker_color_first": [255, 0, 0],
+    "marker_color_second": [0, 255, 0],
+    "marker_color_third": [0, 0, 255]
+  }
+}
